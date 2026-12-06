@@ -320,7 +320,7 @@ func (a *API) inviteAccount(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := auth.SendInvite(r.Context(), db, user, sender, ""); err != nil {
+	if err := auth.SendInvite(r.Context(), db, user, sender, a.baseURL); err != nil {
 		// The account exists and its link did not go out. Say so plainly: the
 		// fix is to press invite again once mail works, which this endpoint
 		// supports, rather than to wonder whether half of something happened.
@@ -482,7 +482,7 @@ func (a *API) sendAccountReset(w http.ResponseWriter, r *http.Request) {
 			" is disabled -- enable the account first if they should be able to sign in")
 		return
 	}
-	if err := auth.SendReset(r.Context(), db, user.Email, sender, ""); err != nil {
+	if err := auth.SendReset(r.Context(), db, user.Email, sender, a.baseURL); err != nil {
 		wire.Detail(w, http.StatusBadGateway, err.Error())
 		return
 	}

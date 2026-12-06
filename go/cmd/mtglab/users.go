@@ -287,7 +287,7 @@ func usersInviteCommand(cfg config.Config) *cobra.Command {
 					return err
 				}
 			}
-			if err := auth.SendInvite(ctx, db, user, sender, ""); err != nil {
+			if err := auth.SendInvite(ctx, db, user, sender, cfg.BaseURL); err != nil {
 				return refused("%s", err)
 			}
 			role := ""

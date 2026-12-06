@@ -57,14 +57,26 @@ const ifTheLinkFails = "If that opens a page asking for a link rather than a pas
 	"the whole address above -- including the part after the # -- and paste it\n" +
 	"into your browser instead. Some mail apps cut the link short.\n"
 
+// ErrNoBaseURL is a link asked for with nowhere for it to point.
+//
+// [SendInvite] and [SendReset] refuse this before they spend a token, because
+// the alternative was proven on the deployed instance, 2026-08-22 to 2026-12-06:
+// every caller passed an empty base, every mailed link read
+// `/auth/claim#token=...` with no host, every send was reported a success,
+// and nobody who received one could open it. A relative link is not "visibly"
+// wrong to the code that sends it -- only to the person it reaches -- so the
+// refusal has to be here, where the configuration fault is, rather than in a
+// mail client three days later.
+var ErrNoBaseURL = errors.New("no base URL for the link")
+
 // ClaimLink is the URL that goes in the message. See the file comment for the
 // `#`.
 //
-// baseURL is required: this used to fall back to reading the environment, and
-// an empty string now produces a visibly relative link rather than one quietly
-// pointing wherever the process happened to be configured. The caller has the
-// setting -- [config.Config.BaseURL] -- and passing it is how the link a person
-// clicks days later is a decision somebody made rather than ambient state.
+// baseURL is required, and the senders above this refuse an empty one with
+// [ErrNoBaseURL] -- see there for why "produces a visibly relative link" was
+// not the safeguard it read as. The caller has the setting --
+// [config.Config.BaseURL] -- and passing it is how the link a person clicks
+// days later is a decision somebody made rather than ambient state.
 func ClaimLink(token, baseURL string) string {
 	return strings.TrimRight(baseURL, "/") + ClaimPath + "#token=" + token
 }
@@ -123,6 +135,9 @@ func SendInvite(ctx context.Context, db *sql.DB, user *User, sender EmailSender,
 	if !user.HasEmail || user.Email == "" {
 		return fmt.Errorf("an invite needs an address to send to")
 	}
+	if strings.TrimSpace(baseURL) == "" {
+		return failf("%w: an invite link cannot be mailed without MTGLAB_BASE_URL", ErrNoBaseURL)
+	}
 	token, err := IssueToken(ctx, db, user.ID, PurposeInvite)
 	if err != nil {
 		return err
@@ -152,6 +167,12 @@ func SendInvite(ctx context.Context, db *sql.DB, user *User, sender EmailSender,
 func SendReset(ctx context.Context, db *sql.DB, email string, sender EmailSender,
 	baseURL string) error {
 
+	// A configuration fault, and the one outcome this function does report:
+	// it is about the instance, never about the address, so saying so leaks
+	// nothing ADR 16 protects.
+	if strings.TrimSpace(baseURL) == "" {
+		return failf("%w: a reset link cannot be mailed without MTGLAB_BASE_URL", ErrNoBaseURL)
+	}
 	account, err := GetByEmail(ctx, db, email)
 	if err != nil {
 		if errors.Is(err, ErrInvalidEmail) {

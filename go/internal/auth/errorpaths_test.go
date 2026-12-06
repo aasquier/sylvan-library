@@ -513,25 +513,81 @@ func TestAMailFailureDoesNotLeaveALiveTokenBehind(t *testing.T) {
 	failing := senderFunc(func(Message) error {
 		return errors.New("the mail provider is down")
 	})
-	if err := SendInvite(ctx, db, user, failing, ""); err == nil {
+	if err := SendInvite(ctx, db, user, failing, "https://example.test"); err == nil {
 		t.Fatal("a failed send reported success")
 	}
-	if err := SendReset(ctx, db, "alice@example.com", failing, ""); err == nil {
+	if err := SendReset(ctx, db, "alice@example.com", failing, "https://example.test"); err == nil {
 		t.Fatal("a failed reset reported success")
 	}
 
 	// An account with no address has nowhere to send to, and that is refused
 	// before a token is ever issued.
 	noAddress := &User{ID: user.ID, Username: "nobody"}
-	if err := SendInvite(ctx, db, noAddress, failing, ""); err == nil {
+	if err := SendInvite(ctx, db, noAddress, failing, "https://example.test"); err == nil {
 		t.Fatal("an invite was sent to an account with no address")
 	}
 
 	// A reset for an address nobody holds must not say so -- the whole point
 	// of that route is that it costs the same either way.
 	if err := SendReset(ctx, db, "stranger@example.com",
-		senderFunc(func(Message) error { return nil }), ""); err != nil {
+		senderFunc(func(Message) error { return nil }), "https://example.test"); err != nil {
 		t.Errorf("a reset for an unknown address reported %v", err)
+	}
+}
+
+// A link with nowhere to point is refused before a token is spent and before
+// the sender is asked, for either message.
+//
+// This is the deployed fault of 2026-08-22 to 2026-12-06 written down as a
+// test: every caller passed an empty base, `ClaimLink` dutifully produced
+// `/auth/claim#token=...`, the provider accepted a message whose link no
+// mail client could open, and every surface reported the send a success.
+// The old comment on `ClaimLink` called that a "visibly relative link"; it
+// was visible to the recipient and to nobody else.
+func TestALinkWithNowhereToPointIsRefusedBeforeATokenIsSpent(t *testing.T) {
+	t.Parallel()
+	db := newAccountsDB(t)
+	ctx := context.Background()
+	user := mustCreate(t, db, "alice", "alice@example.com", false)
+	asked := 0
+	sender := senderFunc(func(Message) error { asked++; return nil })
+
+	for _, base := range []string{"", "   "} {
+		if err := SendInvite(ctx, db, user, sender, base); !errors.Is(err, ErrNoBaseURL) {
+			t.Errorf("an invite with base %q reported %v", base, err)
+		}
+		if err := SendReset(ctx, db, "alice@example.com", sender, base); !errors.Is(err, ErrNoBaseURL) {
+			t.Errorf("a reset with base %q reported %v", base, err)
+		}
+	}
+	if asked != 0 {
+		t.Errorf("the sender was asked %d times for a link that could not be built", asked)
+	}
+	for _, purpose := range []Purpose{PurposeInvite, PurposeReset} {
+		live, err := TokenOutstanding(ctx, db, user.ID, purpose)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if live {
+			t.Errorf("a %s token was issued for a link that was never mailed", purpose)
+		}
+	}
+
+	// The refusal names the setting, because the person reading it is the
+	// maintainer with the deployment open -- and it names no address.
+	err := SendInvite(ctx, db, user, sender, "")
+	if !strings.Contains(err.Error(), "MTGLAB_BASE_URL") || strings.Contains(err.Error(), "@") {
+		t.Errorf("the refusal reads %q", err)
+	}
+
+	// And with a base, the same call mails a link that points at it.
+	var sent Message
+	ok := senderFunc(func(m Message) error { sent = m; return nil })
+	if err := SendInvite(ctx, db, user, ok, "https://example.test/"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sent.Body, "https://example.test/auth/claim#token=") {
+		t.Errorf("the mailed link reads:\n%s", sent.Body)
 	}
 }
 

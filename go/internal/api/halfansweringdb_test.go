@@ -108,7 +108,7 @@ func faultyAdmin(t *testing.T) (*API, *authtest.Fault) {
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		AppDB:  db, AppWriteDB: db, AppDBPath: path,
 		DecksDir: t.TempDir(), DataDir: t.TempDir(),
-		EmailSender: &recordedSender{},
+		BaseURL: "https://example.test", EmailSender: &recordedSender{},
 	})
 	return a, fault
 }

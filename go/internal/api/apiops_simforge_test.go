@@ -181,7 +181,7 @@ func TestAPreflightThatBrokeForItsOwnReasonIs500WithASentence(t *testing.T) {
 func TestAnInviteWithMailAndNoAccountsDatabaseIsRefused(t *testing.T) {
 	t.Parallel()
 	a := New(Config{Logger: quietLogger(), DecksDir: t.TempDir(),
-		EmailSender: &recordedSender{}})
+		BaseURL: "https://example.test", EmailSender: &recordedSender{}})
 
 	status, payload, raw := callAs(t, a, adminScope, "POST", "/api/admin/users",
 		`{"email":"newcomer@example.com"}`)
@@ -224,7 +224,7 @@ func TestInvitingAClaimedAddressRefusesAHandleThatStopsAnswering(t *testing.T) {
 		}
 		a := New(Config{Logger: quietLogger(), AppDB: db, AppWriteDB: db,
 			AppDBPath: path, DecksDir: t.TempDir(),
-			EmailSender: &recordedSender{}})
+			BaseURL: "https://example.test", EmailSender: &recordedSender{}})
 
 		fault.After(budget)
 		status, _, raw := callAs(t, a, adminScope, "POST", "/api/admin/users",

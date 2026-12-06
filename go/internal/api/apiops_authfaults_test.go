@@ -82,7 +82,7 @@ func faultyAuth(t *testing.T) *authRig {
 	return &authRig{
 		api: New(Config{Logger: quietLogger(), AppDB: db, AppWriteDB: db,
 			AppDBPath: path, DecksDir: t.TempDir(), RequireAuth: true,
-			EmailSender: &recordedSender{}}),
+			BaseURL: "https://example.test", EmailSender: &recordedSender{}}),
 		fault: fault, token: token, session: session,
 	}
 }
