@@ -275,3 +275,46 @@ func TestAnInviteWithNoBaseURLRefusesRatherThanMailingARelativeLink(t *testing.T
 		t.Errorf("%d messages went out carrying a link with no host", n)
 	}
 }
+
+// An instance that requires auth and was handed no mail settings refuses to
+// send, rather than choosing the console fallback and printing the recipient
+// and a live claim link into whatever collects its stderr.
+//
+// That fallback is exactly what the deployed instance did from 2026-08-22 to
+// 2026-12-06. `auth.SenderFor` refuses the console when auth is on, but it
+// read that from `MailSettings.RequireAuth` -- a second copy of a fact this
+// API already holds -- and the composition root never set `Mail`, so the copy
+// read *off*, every invite and reset went to `fly logs` as a success, and
+// nothing reached the provider. The sender choice now takes auth from the
+// API itself, so a zero `Mail` on an auth-on instance is a 503 that names
+// the missing key, and the account is still created for the retry.
+func TestAnAuthOnInstanceWithNoMailSettingsRefusesRatherThanLogging(t *testing.T) {
+	t.Parallel()
+	rig := newAccountRig(t, true)
+	defer rig.close()
+	rig.api.email = nil
+	rig.api.mail = auth.MailSettings{} // what the door was handed for three months
+
+	rec := rig.call(t, adminScope, "POST", "/api/admin/users",
+		`{"email":"quiet@example.com","username":"quiet"}`, "")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("an auth-on instance with no mail settings answered %d: %s", rec.Code, rec.Body)
+	}
+	if got := detail(t, rec); !strings.Contains(got, "RESEND_API_KEY") {
+		t.Errorf("the refusal does not name the missing key: %q", got)
+	}
+	if rec = rig.call(t, adminScope, "POST", "/api/admin/users/bob/reset", "", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("the admin reset answered %d: %s", rec.Code, rec.Body)
+	}
+
+	// Auth off is a laptop, and the console is the right answer there -- the
+	// printed link is the feature. The fold must not have broken that.
+	rig.api.requireAuth = false
+	sender, err := rig.api.emailSender()
+	if err != nil {
+		t.Fatalf("an auth-off instance with no key refused: %v", err)
+	}
+	if _, console := sender.(auth.ConsoleSender); !console {
+		t.Errorf("an auth-off instance with no key chose %T, not the console", sender)
+	}
+}
