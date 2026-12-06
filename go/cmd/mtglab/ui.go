@@ -375,31 +375,7 @@ func serveUntil(cfg config.Config, forge tier3.Settings, webDist, tarot string,
 		return err
 	}
 	requireAuth := cfg.RequireAuth
-	d, err := door.New(door.Config{
-		RequireAuth:   requireAuth,
-		SecureCookies: cfg.SecureCookies,
-		AppDB:         cfg.AppDBPath(),
-		WebDist:       webDist,
-		TarotDir:      tarot,
-		// The pool, on a lease: opened at the first ask, handed back when
-		// idle, re-opened when `data refresh` replaces the file.
-		Pool:        pool.New(cfg.DBPath(), log),
-		PoolPath:    cfg.DBPath(),
-		DecksDir:    cfg.DecksDir,
-		ScryfallDir: cfg.ScryfallDir(),
-		DataDir:     cfg.DataDir,
-		AdminEmail:  cfg.AdminEmail,
-		// Where the mailed links point. Resolved once, like everything else
-		// here; the boot warning above says when it is still the default.
-		BaseURL: cfg.BaseURL,
-		// Read once here, like every other setting (ADR 39): the routes are
-		// handed where the calls go rather than looking it up per request.
-		Forge: forge, Claude: claude.SettingsFromEnv(),
-		// The Coliseum at Night (ADR 46), already resolved above; the door
-		// starts the runner and stops it with its own Close.
-		Night:  nightSet,
-		Logger: log,
-	})
+	d, err := door.New(doorConfigFor(cfg, forge, nightSet, webDist, tarot, log))
 	if err != nil {
 		return err
 	}
@@ -471,6 +447,62 @@ func serveUntil(cfg config.Config, forge tier3.Settings, webDist, tarot string,
 			"grace", shutdownGrace, "error", err)
 	}
 	return serveErr
+}
+
+// doorConfigFor is every setting the door is handed, in one place a test can
+// hold against the configuration it came from.
+//
+// It is a function rather than a literal inside [serveUntil] because of what
+// the literal did: for three and a half months it carried fourteen of the
+// door's fields and silently not two. `Mail` was never set, so the API's
+// sender choice saw an instance with no key *and auth off* and chose the
+// console fallback -- which on a deployment is the platform's log aggregator,
+// and so every invite and reset link the deployed instance issued for three
+// and a half months (the window is dated at [auth.ErrNoBaseURL]) went to `fly
+// logs`, recipient address and live token included, while every surface
+// reported the send a success and
+// nothing ever reached the mail provider. `ClientIPHeader` was never set
+// either, so behind the host's proxy the rate limiter keyed every visitor on
+// the proxy's own address. Both were read at startup, printed in the boot
+// summary, and handed to nothing.
+//
+// `TestTheDoorIsHandedEverySettingTheConfigurationCarries` walks the two
+// structs by field name, so the next setting added to both is wired or the
+// suite says which one is not.
+func doorConfigFor(cfg config.Config, forge tier3.Settings, nightSet night.Settings,
+	webDist, tarot string, log *slog.Logger) door.Config {
+	return door.Config{
+		RequireAuth:   cfg.RequireAuth,
+		SecureCookies: cfg.SecureCookies,
+		AppDB:         cfg.AppDBPath(),
+		WebDist:       webDist,
+		TarotDir:      tarot,
+		// The pool, on a lease: opened at the first ask, handed back when
+		// idle, re-opened when `data refresh` replaces the file.
+		Pool:        pool.New(cfg.DBPath(), log),
+		PoolPath:    cfg.DBPath(),
+		DecksDir:    cfg.DecksDir,
+		ScryfallDir: cfg.ScryfallDir(),
+		DataDir:     cfg.DataDir,
+		AdminEmail:  cfg.AdminEmail,
+		// Where the mailed links point. Resolved once, like everything else
+		// here; the boot warning says when it is still the default.
+		BaseURL: cfg.BaseURL,
+		// How mail is sent: the key, the From line, and whether auth is on --
+		// which is what decides that an instance with no key *refuses* rather
+		// than printing addresses into the log. See the function comment.
+		Mail: auth.MailSettingsFrom(cfg),
+		// The header the host's proxy sets to the real client address, so the
+		// rate limiter sees people rather than the proxy.
+		ClientIPHeader: cfg.ClientIPHeader,
+		// Read once here, like every other setting (ADR 39): the routes are
+		// handed where the calls go rather than looking it up per request.
+		Forge: forge, Claude: claude.SettingsFromEnv(),
+		// The Coliseum at Night (ADR 46), already resolved above; the door
+		// starts the runner and stops it with its own Close.
+		Night:  nightSet,
+		Logger: log,
+	}
 }
 
 // ensureMaintainerAtBoot opens app.db briefly for the reconciliation the

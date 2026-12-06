@@ -474,6 +474,23 @@ reconciled at boot from `MTGLAB_ADMIN_EMAIL` (ADR 17), and everything else
 — invites, resets, deletions — is the Admin page. `mtglab users` exists for
 the same operations at a terminal.
 
+**A sent invite is one the mail provider's dashboard shows.** The Admin page
+and `mtglab users invite` both report a send the moment the sender accepts
+it, and one of the two senders is the development console, which "accepts"
+by printing the message to stderr. On the instance stderr is `fly logs`, so a
+banner reading `no RESEND_API_KEY set, so this message was NOT sent` in the
+log — followed by a recipient address and a live claim link — is not a
+missing key: it is the door having been handed no mail settings at all, and
+it is the ADR 16 breach in person. Found 2026-12-06, after three and a half
+months in which the deployed instance mailed nothing and reported every send
+a success (the two Admin-page symptoms were *was invited* on screen and no
+event on the provider's Emails page). `doorConfigFor` in `cmd/mtglab/ui.go`
+is now the one place the door is handed its settings, a test walks it
+against the configuration field by field, and the API refuses the console
+whenever auth is on whatever its mail settings say. If that banner ever
+appears again on the instance, the links in it are live until claimed or
+re-issued; re-issue them.
+
 **Three of `app.db`'s tables clean themselves, and nobody has to remember
 to.** The door hires a sweeper beside the night runner and starts it as it
 stands: one pass immediately, then one a day, over expired sessions, spent

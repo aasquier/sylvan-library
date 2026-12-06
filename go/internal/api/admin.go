@@ -151,11 +151,25 @@ func (a *API) findAccount(w http.ResponseWriter, r *http.Request, db *sql.DB) (*
 // moment somebody tries to send rather than refusing to boot. What is no
 // longer late is the *read*: the settings came from config.Load at startup, so
 // nothing here consults the process environment.
+//
+// **Whether auth is on is read from this API, not only from the mail
+// settings.** `auth.SenderFor` refuses the console fallback when auth is on,
+// because on a deployment "the console" is the platform's log and the fallback
+// prints recipient addresses and live claim links into it (ADR 16). That
+// refusal keyed on `MailSettings.RequireAuth` alone, a second copy of a fact
+// this API already holds -- and for three and a half months the composition
+// root handed the door every setting but `Mail`, so the copy read *off* on an
+// instance whose auth was on, and every invite and reset the deployed site
+// issued went to `fly logs` as a success. The two copies can no longer
+// disagree in the dangerous direction: if this API requires auth, so does the
+// sender choice, whatever the settings it was handed happen to say.
 func (a *API) emailSender() (auth.EmailSender, error) {
 	if a.email != nil {
 		return a.email, nil
 	}
-	return auth.SenderFor(a.mail, nil)
+	settings := a.mail
+	settings.RequireAuth = settings.RequireAuth || a.requireAuth
+	return auth.SenderFor(settings, nil)
 }
 
 // senderOr503 resolves the sender, answering 503 when nothing is configured.
