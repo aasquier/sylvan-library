@@ -81,6 +81,10 @@ type Config struct {
 	// through app.db when a caller is signed in (ADR 17, ADR 22); never
 	// rendered.
 	AdminEmail string
+	// BaseURL is MTGLAB_BASE_URL, the origin every mailed invite and reset
+	// link points at. Handed through to the routes rather than read there;
+	// see api.Config.BaseURL for the months it was read and handed nowhere.
+	BaseURL string
 	// EmailSender is ADR 16's seam, handed to the account routes. Nil is what
 	// a real process wants -- the sender is chosen from Mail when a message is
 	// actually being sent -- and a test passes a recorder, which is how no test
@@ -215,6 +219,7 @@ func New(cfg Config) (*Door, error) {
 		AppDBPath: cfg.AppDB, DecksDir: cfg.DecksDir, ScryfallDir: cfg.ScryfallDir,
 		DataDir: cfg.DataDir, PoolPath: cfg.PoolPath, Traffic: d.traffic,
 		AdminEmail: cfg.AdminEmail,
+		BaseURL:    cfg.BaseURL,
 		Shelves:    shelf, AppWriteDB: d.writeDB, Recorder: d.recorder,
 		// The Claude ledger writes a different table in the same file the
 		// activity log writes, so it shares that handle rather than opening a

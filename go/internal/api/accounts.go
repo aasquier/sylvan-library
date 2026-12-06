@@ -465,7 +465,7 @@ func (a *API) deliverReset(ctx context.Context, email string) {
 	}
 	sender, err := a.emailSender()
 	if err == nil {
-		err = auth.SendReset(ctx, db, email, sender, "")
+		err = auth.SendReset(ctx, db, email, sender, a.baseURL)
 	}
 	if err != nil {
 		// Each of these carries a status code, a configuration complaint or a

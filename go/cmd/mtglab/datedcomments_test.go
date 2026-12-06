@@ -125,7 +125,14 @@ const (
 	// A family re-accumulates: tier3 was swept once on 2026-08-24 and the
 	// Coliseum's own fortnight refilled it, which is why the sweep is a
 	// standing job rather than a finished one.
-	goDatedCommentCeiling = 94
+	//
+	// 94 → 95 on 2026-12-06, for `auth.ErrNoBaseURL` in
+	// `internal/auth/invites.go`. The comment carries the window during which
+	// the deployed instance mailed every invite and reset link with no host --
+	// 2026-08-22 to 2026-12-06 -- and the date is the fact in the one way
+	// blame cannot supply: blame on the fix gives the day it ended, and
+	// nothing else in the tree records when it began. One line, both dates.
+	goDatedCommentCeiling = 95
 	// 292 → 259 on the branch that swept the Coliseum board family
 	// (`web/src/components/board.tsx`): every date there sat on one of
 	// Aaron's rulings, whose argument is the sentence and not the day, so all

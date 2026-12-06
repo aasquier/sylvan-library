@@ -389,6 +389,9 @@ func serveUntil(cfg config.Config, forge tier3.Settings, webDist, tarot string,
 		ScryfallDir: cfg.ScryfallDir(),
 		DataDir:     cfg.DataDir,
 		AdminEmail:  cfg.AdminEmail,
+		// Where the mailed links point. Resolved once, like everything else
+		// here; the boot warning above says when it is still the default.
+		BaseURL: cfg.BaseURL,
 		// Read once here, like every other setting (ADR 39): the routes are
 		// handed where the calls go rather than looking it up per request.
 		Forge: forge, Claude: claude.SettingsFromEnv(),

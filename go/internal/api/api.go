@@ -155,6 +155,14 @@ type Config struct {
 	// so a test describes an instance with no mail key instead of unsetting
 	// one on the process it shares with every other test.
 	Mail auth.MailSettings
+	// BaseURL is MTGLAB_BASE_URL: the origin every mailed invite and reset
+	// link points at. It is a setting the composition root resolves once and
+	// hands in, like Mail -- and it has to be *handed in*, because for three
+	// and a half months it was read at boot for a log line and a warning and
+	// reached none of the three routes that mail a link, so every link went
+	// out as `/auth/claim#token=...` with no host while every send reported
+	// success. `auth.SendInvite` and `auth.SendReset` now refuse an empty one.
+	BaseURL string
 	// ClientIPHeader is MTGLAB_CLIENT_IP_HEADER: the header a trusted proxy
 	// sets to the real client IP, or empty to trust only the peer. Empty is
 	// the safe default and the one every test wants.
@@ -196,6 +204,7 @@ type API struct {
 	// the settings, resolved once at config.Load, rather than the environment
 	// read at the moment of sending.
 	mail           auth.MailSettings
+	baseURL        string
 	clientIPHeader string
 	claude         claude.Settings
 	forge          tier3.Settings
@@ -286,7 +295,7 @@ func New(cfg Config) *API {
 		jobs: cfg.Jobs, simCache: cfg.SimCache,
 		claudeLedger: cfg.ClaudeLedger, matchLedgerOf: cfg.MatchLedger,
 		forgeClient: cfg.ForgeWorker,
-		mail:        cfg.Mail, clientIPHeader: cfg.ClientIPHeader,
+		mail:        cfg.Mail, baseURL: cfg.BaseURL, clientIPHeader: cfg.ClientIPHeader,
 		claude: cfg.Claude, forge: cfg.Forge,
 		setsFeed: cfg.SetsFeed, bulkIndex: cfg.BulkIndex,
 		deckMemo: library.NewMemo(), etagCounts: cfg.ETagCounts}

@@ -145,7 +145,7 @@ func newAccountRig(t *testing.T, requireAuth bool) *accountRig {
 	reader := auth.Open(path)
 	sender := &recordedSender{}
 	a := New(Config{DecksDir: t.TempDir(), AppDB: reader, AppWriteDB: db,
-		AppDBPath: path, RequireAuth: requireAuth, EmailSender: sender})
+		AppDBPath: path, RequireAuth: requireAuth, BaseURL: "https://example.test", EmailSender: sender})
 
 	ctx := context.Background()
 	for _, seed := range []struct {
@@ -686,8 +686,13 @@ func TestResetAnswersIdenticallyAndSendsAfterwards(t *testing.T) {
 	if rig.sender.messages()[0].To != "alice@example.com" {
 		t.Errorf("the message went to %q", rig.sender.messages()[0].To)
 	}
-	if !strings.Contains(rig.sender.messages()[0].Body, "/auth/claim#token=") {
-		t.Error("the link is not the fragment form; a query string reaches every access log")
+	// The whole link, host included. This used to check for the path and the
+	// fragment alone, and a link reading `/auth/claim#token=...` -- no scheme,
+	// no host, which is what the deployed instance mailed for three and a
+	// half months -- passed it.
+	if !strings.Contains(rig.sender.messages()[0].Body, "https://example.test/auth/claim#token=") {
+		t.Errorf("the reset link does not point at the configured instance:\n%s",
+			rig.sender.messages()[0].Body)
 	}
 }
 
@@ -925,7 +930,7 @@ func TestWithNoDatabaseTheAnswersAreTheEmptyOnes(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "app.db")
 	a := New(Config{AppDBPath: path, DecksDir: dir, RequireAuth: false,
-		EmailSender: &recordedSender{}})
+		BaseURL: "https://example.test", EmailSender: &recordedSender{}})
 	rig := &accountRig{api: a, close: func() {}}
 	defer rig.close()
 

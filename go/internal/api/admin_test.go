@@ -292,8 +292,9 @@ func TestAnInviteCreatesAnUnclaimedAccountAndMailsIt(t *testing.T) {
 	// Sent **synchronously**, unlike the public reset: this caller is an
 	// authorised admin who is owed the truth about whether the message went,
 	// so nothing is waiting on a background task.
-	if !strings.Contains(rig.sender.messages()[0].Body, "/auth/claim#token=") {
-		t.Error("the invite carries no claim link")
+	if !strings.Contains(rig.sender.messages()[0].Body, "https://example.test/auth/claim#token=") {
+		t.Errorf("the invite's link does not point at the configured instance:\n%s",
+			rig.sender.messages()[0].Body)
 	}
 
 	// Re-inviting an *unclaimed* account re-issues the link. That is the
@@ -639,7 +640,7 @@ func TestRevokingSessionsLeavesTheAccountUsable(t *testing.T) {
 // one and nothing here creates it.
 func TestTheAdminSurfaceWithNoDatabase(t *testing.T) {
 	t.Parallel()
-	a := New(Config{AppDBPath: "", DecksDir: t.TempDir(), EmailSender: &recordedSender{}})
+	a := New(Config{AppDBPath: "", DecksDir: t.TempDir(), BaseURL: "https://example.test", EmailSender: &recordedSender{}})
 	rig := &accountRig{api: a, close: func() {}}
 
 	rec := rig.call(t, adminScope, "GET", "/api/admin/users", "", "")

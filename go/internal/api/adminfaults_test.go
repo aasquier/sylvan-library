@@ -241,3 +241,37 @@ func TestAPatchThatCannotBuildItsAnswerRefusesRatherThanHalfSayingIt(t *testing.
 		t.Error("the grant was reported as failed and also not made")
 	}
 }
+
+// An instance with nowhere for its links to point refuses to mail one, and
+// says which setting is missing, rather than mailing `/auth/claim#token=...`
+// with no host and calling that a success -- which is what the deployed
+// instance did from 2026-08-22 to 2026-12-06, through this very route. The
+// account is still created, as with any other failed send: the fix is to
+// set MTGLAB_BASE_URL and press invite again.
+func TestAnInviteWithNoBaseURLRefusesRatherThanMailingARelativeLink(t *testing.T) {
+	t.Parallel()
+	rig := newAccountRig(t, true)
+	defer rig.close()
+	rig.api.baseURL = ""
+
+	rec := rig.call(t, adminScope, "POST", "/api/admin/users",
+		`{"email":"stranded@example.com","username":"stranded"}`, "")
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("an invite with no base URL answered %d: %s", rec.Code, rec.Body)
+	}
+	if got := detail(t, rec); !strings.Contains(got, "MTGLAB_BASE_URL") {
+		t.Errorf("the refusal does not name the setting: %q", got)
+	}
+	if n := len(rig.sender.messages()); n != 0 {
+		t.Errorf("%d messages went out carrying a link with no host", n)
+	}
+
+	// The admin's reset path is the same link in a different envelope.
+	rec = rig.call(t, adminScope, "POST", "/api/admin/users/bob/reset", "", "")
+	if rec.Code != http.StatusBadGateway {
+		t.Errorf("a reset with no base URL answered %d: %s", rec.Code, rec.Body)
+	}
+	if n := len(rig.sender.messages()); n != 0 {
+		t.Errorf("%d messages went out carrying a link with no host", n)
+	}
+}
